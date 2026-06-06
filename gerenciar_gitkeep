@@ -1,0 +1,76 @@
+from datetime import datetime
+import json
+import os
+
+
+def gerenciar_gitkeep(raiz_repositorio):
+    """Percorre o repositório para adicionar ou remover arquivos .gitkeep
+    obedecendo as regras de diretórios vazios e ignorando a pasta de logs.
+    """
+    criados = []
+    removidos = []
+
+    #Ignora completamente a pasta 'logs' e seus conteúdos
+    for pasta_principal, subpastas, arquivos in os.walk(raiz_repositorio):
+        if "logs" in pasta_principal.split(os.sep):
+            continue
+
+        #Diretório totalmente vazio (sem arquivos e sem subpastas)
+        if len(arquivos) == 0 and len(subpastas) == 0:
+            caminho_gitkeep = os.path.join(pasta_principal, ".gitkeep")
+            with open(caminho_gitkeep, "w", encoding="utf-8") as f:
+                pass
+            criados.append(caminho_gitkeep)
+
+        #Diretório NÃO vazio (contém arquivos OU subpastas)
+        else:
+            if ".gitkeep" in arquivos:
+                caminho_gitkeep = os.path.join(pasta_principal, ".gitkeep")
+                os.remove(caminho_gitkeep)
+                removidos.append(caminho_gitkeep)
+
+    #REGISTRO DE EXECUÇÃO (LOGS)
+    salvar_logs(raiz_repositorio, criados, removidos)
+
+
+def salvar_logs(raiz_repositorio, criados, removidos):
+    """Cria a pasta logs (se não existir) e gera/atualiza o arquivo log.json."""
+    pasta_logs = os.path.join(raiz_repositorio, "logs")
+
+    # Cria o diretório 'logs' caso ele não exista
+    if not os.path.exists(pasta_logs):
+        os.makedirs(pasta_logs)
+
+    caminho_log_json = os.path.join(pasta_logs, "log.json")
+
+    # Monta a estrutura de dados para o JSON
+    dados_execucao = {
+        "data_hora": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "arquivos_criados": criados,
+        "arquivos_removidos": removidos,
+    }
+
+    # Carrega o histórico existente para não apagar logs antigos
+    historico_logs = []
+    if os.path.exists(caminho_log_json):
+        try:
+            with open(caminho_log_json, "r", encoding="utf-8") as f:
+                historico_logs = json.load(f)
+                if not isinstance(historico_logs, list):
+                    historico_logs = []
+        except json.JSONDecodeError:
+            historico_logs = []
+
+    # Adiciona a nova execução ao histórico
+    historico_logs.append(dados_execucao)
+
+    # Grava (atualiza) o arquivo json com formatação limpa (indent=4)
+    with open(caminho_log_json, "w", encoding="utf-8") as f:
+        json.dump(historico_logs, f, indent=4, ensure_ascii=False)
+
+    print(f"Processamento concluído! Log salvo em: {caminho_log_json}")
+
+
+# Executa o desafio na pasta alvo do Pedro
+if __name__ == "__main__":
+    gerenciar_gitkeep("coisas_da_universidade")
